@@ -1,0 +1,10 @@
+name = "thermal_penrose"
+version = "0.1.0"
+defaultTargets = ["ThermalPenrose"]
+
+[[require]]
+name = "topos_lean"
+path = ".."
+
+[[lean_lib]]
+name = "ThermalPenrose"
