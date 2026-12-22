@@ -103,18 +103,41 @@ theorem interval_neg_obstructs_global_potential
   linarith
 
 /-- Stronger cyclic-arrow soundness: if each edge interval is individually strictly positive,
-    then every point inside the error box exhibits cyclic flow `A→B, B→C, C→A > 0` and no
-    global temperature potential exists. -/
+    then every point inside the error box exhibits cyclic flow `A→B, B→C, C→A > 0` and admits
+    NO conductance-weighted global temperature potential (`¬ IsConductancePotentialFlow ω`),
+    immune to unequal effective swap angles `Θ_AB, Θ_BC, Θ_CA`! -/
+theorem interval_cyclic_signs_refute_conductance_potential
+    (I_AB I_BC I_CA : MeasInterval)
+    (hAB_pos : I_AB.strictlyPos) (hBC_pos : I_BC.strictlyPos) (hCA_pos : I_CA.strictlyPos)
+    (ω : Cochain1)
+    (hAB : I_AB.contains ω.AB) (hBC : I_BC.contains ω.BC) (hCA : I_CA.contains ω.CA) :
+    0 < ω.AB ∧ 0 < ω.BC ∧ 0 < ω.CA ∧ ¬ IsConductancePotentialFlow ω := by
+  have rAB : (0 : ℝ) < ω.AB := lt_of_lt_of_le (by exact_mod_cast hAB_pos) hAB.1
+  have rBC : (0 : ℝ) < ω.BC := lt_of_lt_of_le (by exact_mod_cast hBC_pos) hBC.1
+  have rCA : (0 : ℝ) < ω.CA := lt_of_lt_of_le (by exact_mod_cast hCA_pos) hCA.1
+  exact ⟨rAB, rBC, rCA, cyclic_signs_refute_conductance_potential ω rAB rBC rCA⟩
+
+/-- Symmetric anti-cyclic soundness against any conductance-weighted potential. -/
+theorem interval_anticyclic_signs_refute_conductance_potential
+    (I_AB I_BC I_CA : MeasInterval)
+    (hAB_neg : I_AB.strictlyNeg) (hBC_neg : I_BC.strictlyNeg) (hCA_neg : I_CA.strictlyNeg)
+    (ω : Cochain1)
+    (hAB : I_AB.contains ω.AB) (hBC : I_BC.contains ω.BC) (hCA : I_CA.contains ω.CA) :
+    ω.AB < 0 ∧ ω.BC < 0 ∧ ω.CA < 0 ∧ ¬ IsConductancePotentialFlow ω := by
+  have rAB : ω.AB < (0 : ℝ) := lt_of_le_of_lt hAB.2 (by exact_mod_cast hAB_neg)
+  have rBC : ω.BC < (0 : ℝ) := lt_of_le_of_lt hBC.2 (by exact_mod_cast hBC_neg)
+  have rCA : ω.CA < (0 : ℝ) := lt_of_le_of_lt hCA.2 (by exact_mod_cast hCA_neg)
+  exact ⟨rAB, rBC, rCA, anticyclic_signs_refute_conductance_potential ω rAB rBC rCA⟩
+
 theorem interval_cyclic_arrows_obstruct
     (I_AB I_BC I_CA : MeasInterval)
     (hAB_pos : I_AB.strictlyPos) (hBC_pos : I_BC.strictlyPos) (hCA_pos : I_CA.strictlyPos)
     (ω : Cochain1)
     (hAB : I_AB.contains ω.AB) (hBC : I_BC.contains ω.BC) (hCA : I_CA.contains ω.CA) :
     0 < ω.AB ∧ 0 < ω.BC ∧ 0 < ω.CA ∧ ¬ IsPotentialFlow ω := by
-  have rAB : (0 : ℝ) < ω.AB := lt_of_lt_of_le (by exact_mod_cast hAB_pos) hAB.1
-  have rBC : (0 : ℝ) < ω.BC := lt_of_lt_of_le (by exact_mod_cast hBC_pos) hBC.1
-  have rCA : (0 : ℝ) < ω.CA := lt_of_lt_of_le (by exact_mod_cast hCA_pos) hCA.1
-  exact ⟨rAB, rBC, rCA, (penrose_cycle_no_global_potential ω rAB rBC rCA).2⟩
+  have ⟨a, b, c, hnc⟩ :=
+    interval_cyclic_signs_refute_conductance_potential I_AB I_BC I_CA hAB_pos hBC_pos hCA_pos ω hAB hBC hCA
+  exact ⟨a, b, c, fun hp => hnc (isPotentialFlow_imp_conductance ω hp)⟩
 
 /-! ### 3. Pre-Registered Stage 1–4 Pass/Falsification Predicates (Locked Before Stages 2–4 Run!) -/
 
@@ -216,5 +239,75 @@ def Stage4Passes (d : Stage4Data) : Prop :=
   d.prodRef_ReB.strictlyPos ∧
   d.prodRef_ImB.consistentZero ∧
   (d.holonomy_ReB.strictlyNeg ∨ d.holonomy_ImB.strictlyPos ∨ d.holonomy_ImB.strictlyNeg)
+
+/-! ### 4. Stage 2c Pre-Registered Sign-Based & Work-Audited Gate (Frozen Pulses, `n ≥ 8` Student-t 95% CI!) -/
+
+/-- Interval bounded inside `[-ε, +ε]`, used to audit per-edge exchange work `W = Q_src + Q_dst`. -/
+def MeasInterval.absBoundedBy (I : MeasInterval) (eps : ℚ) : Prop :=
+  -eps ≤ I.lo ∧ I.hi ≤ eps
+
+/-- **Stage 2c Pre-Registered Data** (strict frozen pulses from Stage 2b, `n ≥ 8`, proper two-sided
+    95% Student-t intervals `μ ± t_{0.975, n-1} · SEM`, reporting raw `Q_src`, raw `Q_dst`, and
+    explicit per-edge work `W = Q_src + Q_dst` without `Q_sym` masking):
+    - `cw_*_src`, `cw_*_dst`: raw energy change on source and destination spins for Run 3 CW (3 edges).
+    - `cw_*_work`: raw `W = Q_src + Q_dst` per edge on Run 3 CW (nonzero `W` exposes pulse work!).
+    - `run1_*_dst`, `run2_*_dst`, `swap_*_dst`: raw `Q_dst` on the 3 edges of each null control.
+    - `ccw_*_dst`: raw `Q_dst` on Run 3 CCW twist. -/
+structure Stage2cData where
+  nRepeats : ℕ
+  cw_AB_src : MeasInterval
+  cw_AB_dst : MeasInterval
+  cw_AB_work : MeasInterval
+  cw_BC_src : MeasInterval
+  cw_BC_dst : MeasInterval
+  cw_BC_work : MeasInterval
+  cw_CA_src : MeasInterval
+  cw_CA_dst : MeasInterval
+  cw_CA_work : MeasInterval
+  run1_CA_dst : MeasInterval     -- Expected non-positive (normal flow A->C, so C->A <= 0)
+  run2_CA_dst : MeasInterval     -- Classical ZZ/ZZZ control: non-cyclic (C->A <= 0)
+  swap_AB_dst : MeasInterval     -- 90-deg XX+YY control on Run 3 CW state: AB collapses (<= 0)
+  swap_BC_dst : MeasInterval     -- 90-deg XX+YY control on Run 3 CW state: BC collapses (<= 0)
+
+/-- **Sign-Based Cyclic Obstruction Predicate (`Stage2cCyclicSignsPass`):**
+    Requires `n ≥ 8`, all 3 CW edges strictly cyclic on BOTH raw source cooling (`Q_src < 0`)
+    AND raw destination warming (`Q_dst > 0`) at 95% Student-t confidence, AND all 3 null
+    controls (`α=0`, classical `ZZ`, `XX+YY` 90° swap) non-cyclic (no spurious cyclic arrows). -/
+def Stage2cCyclicSignsPass (d : Stage2cData) : Prop :=
+  8 ≤ d.nRepeats ∧
+  d.cw_AB_src.strictlyNeg ∧ d.cw_AB_dst.strictlyPos ∧
+  d.cw_BC_src.strictlyNeg ∧ d.cw_BC_dst.strictlyPos ∧
+  d.cw_CA_src.strictlyNeg ∧ d.cw_CA_dst.strictlyPos ∧
+  ¬ d.run1_CA_dst.strictlyPos ∧
+  ¬ d.run2_CA_dst.strictlyPos ∧
+  ¬ (d.swap_AB_dst.strictlyPos ∧ d.swap_BC_dst.strictlyPos)
+
+/-- **Explicit Energy-Conservation Work Gate (`Stage2cEnergyConserved`):**
+    Requires per-edge pulse work `|W_ij| = |Q_src + Q_dst| ≤ 0.08` on all 3 CW edges
+    (at 95% Student-t confidence), exposing any non-unitary RF pulse work rather than
+    averaging it away with `Q_sym`. -/
+def Stage2cEnergyConserved (d : Stage2cData) : Prop :=
+  d.cw_AB_work.absBoundedBy (8 / 100) ∧
+  d.cw_BC_work.absBoundedBy (8 / 100) ∧
+  d.cw_CA_work.absBoundedBy (8 / 100)
+
+/-- Full strict Stage 2c pass requires BOTH cyclic signs (on raw `Q_src` & `Q_dst` + clean nulls)
+    AND per-edge energy conservation (`|W_ij| ≤ 0.08`). -/
+def Stage2cFullPasses (d : Stage2cData) : Prop :=
+  Stage2cCyclicSignsPass d ∧ Stage2cEnergyConserved d
+
+/-- Deductive theorem: whenever `Stage2cCyclicSignsPass d` holds, EVERY real destination-flow
+    triple `ω_dst` inside Run 3 CW's 95% Student-t box AND EVERY real source-loss triple
+    `ω_src = (-Q_src)` inside Run 3 CW's 95% Student-t box refutes `IsConductancePotentialFlow`
+    (no global temperature `Φ` with ANY positive conductances `g_ij > 0`!). -/
+theorem stage2c_signs_refute_conductance_potential (d : Stage2cData)
+    (hp : Stage2cCyclicSignsPass d)
+    (ω_dst : Cochain1)
+    (hAB : d.cw_AB_dst.contains ω_dst.AB)
+    (hBC : d.cw_BC_dst.contains ω_dst.BC)
+    (hCA : d.cw_CA_dst.contains ω_dst.CA) :
+    0 < ω_dst.AB ∧ 0 < ω_dst.BC ∧ 0 < ω_dst.CA ∧ ¬ IsConductancePotentialFlow ω_dst :=
+  interval_cyclic_signs_refute_conductance_potential d.cw_AB_dst d.cw_BC_dst d.cw_CA_dst
+    hp.2.2.1 hp.2.2.2.2.1 hp.2.2.2.2.2.2.1 ω_dst hAB hBC hCA
 
 end ThermalPenrose

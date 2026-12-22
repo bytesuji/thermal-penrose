@@ -170,6 +170,64 @@ theorem frame_swap_XX_collapses_circulation (T : TriangleData) (Θ : ℝ)
     ring
   exact ⟨hcirc, (isPotentialFlow_iff_circulation_zero _).mpr hcirc⟩
 
+/-! ### Unequal-Angle Robustness: Diagonal & Frame-Swapped States Are Always Conductance-Potentials -/
+
+/-- Heat-flow 1-cochain under `XY - YX` allowing **unequal** effective swap angles `(Θ_AB, Θ_BC, Θ_CA)`
+    (e.g. weaker `|J_13| = 51 Hz` vs `|J_12| = 129 Hz`). -/
+def triangleFlows_XY_unequal (T : TriangleData) (Θ_AB Θ_BC Θ_CA : ℝ) : Cochain1 where
+  AB := (1 / 4) * (1 - Real.cos Θ_AB) * (T.pB - T.pA) + T.cAB.re * Real.sin Θ_AB
+  BC := (1 / 4) * (1 - Real.cos Θ_BC) * (T.pC - T.pB) + T.cBC.re * Real.sin Θ_BC
+  CA := (1 / 4) * (1 - Real.cos Θ_CA) * (T.pA - T.pC) + T.cCA.re * Real.sin Θ_CA
+
+/-- Heat-flow 1-cochain under `XX + YY` allowing unequal effective swap angles `(Θ_AB, Θ_BC, Θ_CA)`. -/
+def triangleFlows_XX_unequal (T : TriangleData) (Θ_AB Θ_BC Θ_CA : ℝ) : Cochain1 where
+  AB := (1 / 4) * (1 - Real.cos Θ_AB) * (T.pB - T.pA) + T.cAB.im * Real.sin Θ_AB
+  BC := (1 / 4) * (1 - Real.cos Θ_BC) * (T.pC - T.pB) + T.cBC.im * Real.sin Θ_BC
+  CA := (1 / 4) * (1 - Real.cos Θ_CA) * (T.pA - T.pC) + T.cCA.im * Real.sin Θ_CA
+
+/-- **Robust Classical/Diagonal No-Go Under Unequal Exchange Angles:**
+    Even when `Θ_AB ≠ Θ_BC ≠ Θ_CA` (so raw `C_Δ` need NOT vanish!), EVERY energy-diagonal
+    3-spin state (`c_AB = c_BC = c_CA = 0`, arbitrary classical `ZZ/ZZZ` correlations!)
+    admits a conductance-weighted global potential (`Φ = (pA, pB, pC)`, `g_e = ¼(1 - cos Θ_e) > 0`),
+    and therefore can NEVER exhibit cyclic heat signs (`A→B, B→C, C→A > 0` or all `< 0`). -/
+theorem diagonal_state_conductance_potential_unequal (T : TriangleData) (Θ_AB Θ_BC Θ_CA : ℝ)
+    (hAB : T.cAB = 0) (hBC : T.cBC = 0) (hCA : T.cCA = 0)
+    (h1 : Real.cos Θ_AB < 1) (h2 : Real.cos Θ_BC < 1) (h3 : Real.cos Θ_CA < 1) :
+    IsConductancePotentialFlow (triangleFlows_XY_unequal T Θ_AB Θ_BC Θ_CA) := by
+  refine ⟨⟨T.pA, T.pB, T.pC⟩,
+    (1 / 4) * (1 - Real.cos Θ_AB), (1 / 4) * (1 - Real.cos Θ_BC), (1 / 4) * (1 - Real.cos Θ_CA),
+    by linarith, by linarith, by linarith, ?_, ?_, ?_⟩
+  · unfold triangleFlows_XY_unequal; rw [hAB]; simp
+  · unfold triangleFlows_XY_unequal; rw [hBC]; simp
+  · unfold triangleFlows_XY_unequal; rw [hCA]; simp
+
+/-- Corollary: NO energy-diagonal / classically correlated state can produce cyclic heat arrows,
+    regardless of unequal couplings or swap angles `Θ_AB, Θ_BC, Θ_CA`. -/
+theorem diagonal_state_never_cyclic_unequal (T : TriangleData) (Θ_AB Θ_BC Θ_CA : ℝ)
+    (hAB : T.cAB = 0) (hBC : T.cBC = 0) (hCA : T.cCA = 0)
+    (h1 : Real.cos Θ_AB < 1) (h2 : Real.cos Θ_BC < 1) (h3 : Real.cos Θ_CA < 1) :
+    let ω := triangleFlows_XY_unequal T Θ_AB Θ_BC Θ_CA
+    ¬ (0 < ω.AB ∧ 0 < ω.BC ∧ 0 < ω.CA) ∧ ¬ (ω.AB < 0 ∧ ω.BC < 0 ∧ ω.CA < 0) := by
+  have hpot := diagonal_state_conductance_potential_unequal T Θ_AB Θ_BC Θ_CA hAB hBC hCA h1 h2 h3
+  refine ⟨?_, ?_⟩
+  · rintro ⟨a, b, c⟩
+    exact cyclic_signs_refute_conductance_potential _ a b c hpot
+  · rintro ⟨a, b, c⟩
+    exact anticyclic_signs_refute_conductance_potential _ a b c hpot
+
+/-- Corollary: Under the 90° `XX + YY` frame swap on real ZQCs (`c_ij.im = 0`), cyclic arrows
+    are impossible even with unequal exchange angles `Θ_AB, Θ_BC, Θ_CA`. -/
+theorem frame_swap_XX_never_cyclic_unequal (T : TriangleData) (Θ_AB Θ_BC Θ_CA : ℝ)
+    (hAB : T.cAB.im = 0) (hBC : T.cBC.im = 0) (hCA : T.cCA.im = 0)
+    (h1 : Real.cos Θ_AB < 1) (h2 : Real.cos Θ_BC < 1) (h3 : Real.cos Θ_CA < 1) :
+    IsConductancePotentialFlow (triangleFlows_XX_unequal T Θ_AB Θ_BC Θ_CA) := by
+  refine ⟨⟨T.pA, T.pB, T.pC⟩,
+    (1 / 4) * (1 - Real.cos Θ_AB), (1 / 4) * (1 - Real.cos Θ_BC), (1 / 4) * (1 - Real.cos Θ_CA),
+    by linarith, by linarith, by linarith, ?_, ?_, ?_⟩
+  · unfold triangleFlows_XX_unequal; rw [hAB]; ring
+  · unfold triangleFlows_XX_unequal; rw [hBC]; ring
+  · unfold triangleFlows_XX_unequal; rw [hCA]; ring
+
 /-! ### Method Proof: Physical `B0`-Crush Factorization (`[H₀, F_z] = 0`) via `Topos.Commutator` -/
 
 /-- Exact 4×4 diagonal `F_z = I_z1 + I_z2` matrix on two spins (`diag(1, 0, 0, -1)`). -/

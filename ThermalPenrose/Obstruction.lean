@@ -86,6 +86,64 @@ theorem penrose_anticycle_no_global_potential (ω : Cochain1)
   rw [isPotentialFlow_iff_circulation_zero]
   linarith
 
+/-! ### Conductance-Weighted Potential Flow (Immune to Unequal Exchange Angles `Θ_ij`!) -/
+
+/-- A pairwise heat-flow assignment `ω` admits a **conductance-weighted global potential** iff
+    there exist vertex potentials `Φ` and strictly positive edge conductances `(gAB, gBC, gCA) > 0`
+    such that `ω_ij = g_ij · (Φ_j - Φ_i)` on every edge.
+    Every energy-diagonal (uncorrelated or classically correlated) state satisfies this EVEN when
+    the three pairwise couplings / effective swap angles `Θ_AB, Θ_BC, Θ_CA` are unequal. -/
+def IsConductancePotentialFlow (ω : Cochain1) : Prop :=
+  ∃ (Φ : Cochain0) (gAB gBC gCA : ℝ),
+    0 < gAB ∧ 0 < gBC ∧ 0 < gCA ∧
+    ω.AB = gAB * (Φ.B - Φ.A) ∧
+    ω.BC = gBC * (Φ.C - Φ.B) ∧
+    ω.CA = gCA * (Φ.A - Φ.C)
+
+/-- Every uniform-conductance potential flow (`ω = d Φ`) is a conductance-weighted potential flow. -/
+theorem isPotentialFlow_imp_conductance (ω : Cochain1) (h : IsPotentialFlow ω) :
+    IsConductancePotentialFlow ω := by
+  rcases h with ⟨Φ, hΦ⟩
+  refine ⟨Φ, 1, 1, 1, zero_lt_one, zero_lt_one, zero_lt_one, ?_, ?_, ?_⟩
+  · have := congrArg Cochain1.AB hΦ; dsimp [coboundary] at this; linarith
+  · have := congrArg Cochain1.BC hΦ; dsimp [coboundary] at this; linarith
+  · have := congrArg Cochain1.CA hΦ; dsimp [coboundary] at this; linarith
+
+/-- **Headline Sign-Based Obstruction Theorem (Immune to Unequal `Θ_ij`):**
+    If all three pairwise heat flows are strictly positive around the cycle
+    (`A→B > 0, B→C > 0, C→A > 0`), then NO global temperature potential `Φ` and
+    NO positive edge conductances `(gAB, gBC, gCA) > 0` can reproduce `ω`. -/
+theorem cyclic_signs_refute_conductance_potential (ω : Cochain1)
+    (hAB : 0 < ω.AB) (hBC : 0 < ω.BC) (hCA : 0 < ω.CA) :
+    ¬ IsConductancePotentialFlow ω := by
+  rintro ⟨Φ, gAB, gBC, gCA, hgAB, hgBC, hgCA, eAB, eBC, eCA⟩
+  have h1 : 0 < Φ.B - Φ.A := by
+    rw [eAB] at hAB
+    nlinarith
+  have h2 : 0 < Φ.C - Φ.B := by
+    rw [eBC] at hBC
+    nlinarith
+  have h3 : 0 < Φ.A - Φ.C := by
+    rw [eCA] at hCA
+    nlinarith
+  linarith
+
+/-- Symmetric anti-cyclic sign obstruction (`A←B←C←A`) against any conductance-weighted potential. -/
+theorem anticyclic_signs_refute_conductance_potential (ω : Cochain1)
+    (hAB : ω.AB < 0) (hBC : ω.BC < 0) (hCA : ω.CA < 0) :
+    ¬ IsConductancePotentialFlow ω := by
+  rintro ⟨Φ, gAB, gBC, gCA, hgAB, hgBC, hgCA, eAB, eBC, eCA⟩
+  have h1 : Φ.B - Φ.A < 0 := by
+    rw [eAB] at hAB
+    nlinarith
+  have h2 : Φ.C - Φ.B < 0 := by
+    rw [eBC] at hBC
+    nlinarith
+  have h3 : Φ.A - Φ.C < 0 := by
+    rw [eCA] at hCA
+    nlinarith
+  linarith
+
 /-! ### Bargmann Loop Holonomy vs. Heat-Flow H¹ Obstruction -/
 
 /-- Edge ZQC coherences `(c_AB, c_BC, c_CA)` around the triangle. -/
