@@ -35,3 +35,6 @@ import ThermalPenrose
 #print axioms ThermalPenrose.TriangleNCModel.brox_triangle_sharp_bound
 #print axioms ThermalPenrose.direction_aware_brox_conjecture_false
 #print axioms ThermalPenrose.GeneralTriangleNCModel.triangle_nc_work_tolerant_bound
+#print axioms ThermalPenrose.lab_frame_purity_threshold_unsharp
+#print axioms ThermalPenrose.lab_frame_purity_threshold_sharp
+#print axioms ThermalPenrose.below_purity_threshold_no_nc_violation

@@ -820,4 +820,58 @@ end GeneralTriangleNCModel
 
 #print axioms GeneralTriangleNCModel.triangle_nc_work_tolerant_bound
 
+/-! ## Explicit Physical-State Scope (`ρ` vs Deviation Matrix `Δρ`) & Purity Threshold `ε*`
+
+  **CRITICAL PHYSICAL-STATE SCOPE NOTICE:**
+  Every noncontextuality inequality in this module (`comar_theorem1`, `brox_triangle_unsharp_bound`,
+  `brox_triangle_sharp_bound`, `triangle_nc_work_tolerant_bound`) applies **STRICTLY** to the full
+  physical lab-frame state `ρ = (1 - ε) * (I / 8) + ε * ρ_eff` with full energy range `a_max = 1`,
+  whose operational statistics `p(k | M, T, P)` are the real lab-frame measurement probabilities.
+  It does **NOT** apply to the rescaled NMR deviation matrix `Δρ` (or effective state `ρ_eff` divided
+  by the thermal Boltzmann polarization `ε`).
+
+  Audit of `ThermalPenrose/Results/`:
+  - `Stage1Cert`, `Stage2Cert`, `Stage2bCert`, `Stage2cCert`, `Stage2dCert`, `Stage3Cert`, `Stage4Cert`
+    certify only effective deviation-matrix dynamics (`IsConductancePotentialFlow` cyclic-sign
+    obstruction in `Obstruction.lean` / `MethodSpec.lean`).
+  - ZERO noncontextuality theorems from `ComarContextuality.lean` have been instantiated on `Δρ`
+    or on any room-temperature NMR dataset.
+-/
+
+/-- **Necessary Lab-Frame Purity Threshold `ε*` for a Work-Tolerant Triangle NC Violation:**
+    For a physical lab-frame state `ρ = (1 - ε)(I / 8) + ε ρ_eff` whose unital exchange dynamics
+    yield lab-frame circulation `C_sym_lab = ε * C_sym_eff` (`C_sym_eff > 0`), violating the
+    work-tolerant Triangle Noncontextuality bound `(3/2) * (a_max * p_d / α)` strictly requires
+      `ε > (3 / 2) * (a_max * p_d / α) / C_sym_eff`. -/
+theorem lab_frame_purity_threshold_unsharp
+    {ε C_sym_eff a_max p_d α : ℝ}
+    (hC_pos : 0 < C_sym_eff)
+    (hviol : (3 / 2) * (a_max * p_d / α) < ε * C_sym_eff) :
+    ((3 / 2) * (a_max * p_d / α)) / C_sym_eff < ε := by
+  exact (div_lt_iff₀ hC_pos).mpr hviol
+
+/-- **Necessary Lab-Frame Purity Threshold `ε*_sharp` (Sharp Ontic Energies):**
+    Violating the sharp-energy Triangle NC bound `a_max * p_d / α` requires
+      `ε > (a_max * p_d / α) / C_eff`. -/
+theorem lab_frame_purity_threshold_sharp
+    {ε C_eff a_max p_d α : ℝ}
+    (hC_pos : 0 < C_eff)
+    (hviol : a_max * p_d / α < ε * C_eff) :
+    (a_max * p_d / α) / C_eff < ε := by
+  exact (div_lt_iff₀ hC_pos).mpr hviol
+
+/-- **Contrapositive Thermal-NMR Guard:** Whenever lab-frame polarization `ε` is at or below
+    the threshold `ε* = (3/2) * (a_max * p_d / α) / C_sym_eff`, the physical lab-frame circulation
+    `ε * C_sym_eff` satisfies the Triangle Noncontextuality bound (no NC violation!). -/
+theorem below_purity_threshold_no_nc_violation
+    {ε C_sym_eff a_max p_d α : ℝ}
+    (hC_pos : 0 < C_sym_eff)
+    (hbelow : ε ≤ ((3 / 2) * (a_max * p_d / α)) / C_sym_eff) :
+    ε * C_sym_eff ≤ (3 / 2) * (a_max * p_d / α) := by
+  exact (le_div_iff₀ hC_pos).mp hbelow
+
+#print axioms lab_frame_purity_threshold_unsharp
+#print axioms lab_frame_purity_threshold_sharp
+#print axioms below_purity_threshold_no_nc_violation
+
 end ThermalPenrose
