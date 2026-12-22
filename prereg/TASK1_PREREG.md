@@ -1,7 +1,7 @@
 # Task 1 Pre-Registration: Independent Thermal-State Q1/Q2/Q3 Readout Ruler
 
 - Committed BEFORE collecting thermal-state ruler shots or re-analyzing Stage 2d.
-- Script SHA-256 (`run_task1_thermal_ruler.py`): `17b61130139791193c0bdaca313932b5ffc7d935e327634f5e2f9d63d49ab7b5`
+- Script SHA-256 (`run_task1_thermal_ruler.py`): `3861372cfa458accd4b9ce20973808515a4179c694c16eac99d8882efb381721`
 - Script SHA-256 (`reanalyze_stage2d_frozen_q2.py`): `e5c75360728918027cd3e183bb1ef3100f87d30ecc52301df088825f9d4d09e7`
 - Protocol: `n = 6` independent repeats at `relax_s = 15.0 s` on pure Boltzmann thermal equilibrium (`z0_mode = "bare"`, zero Stage 2d data):
   1. Primary ruler: identical broadband small-angle hard read pulse (`50% x 10 us ≈ 15.0 deg`) hitting Q1, Q2, Q3 simultaneously; `c_B_hard15 = ((S_A + S_C)/2) / S_B` where `S_q = M_q / t2_step[q]`.
