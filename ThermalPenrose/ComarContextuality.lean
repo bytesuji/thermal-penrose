@@ -614,4 +614,210 @@ theorem direction_aware_brox_conjecture_false : ¬ DirectionAwareBroxConjecture 
 #print axioms TriangleNCModel.brox_triangle_sharp_bound
 #print axioms direction_aware_brox_conjecture_false
 
+/-! ## Work-Tolerant Triangle Noncontextuality Inequality (Zero Ontic Energy-Conservation Assumption) -/
+
+/-- A finite-Λ transformation-noncontextual model of the 3-edge protocol WITHOUT requiring
+    ontic energy conservation on any edge: only Comar stochastic reversibility `(α, p_d)`
+    and bounded local ontic energies `eA, eB, eC ∈ [0, a_max]` are assumed. -/
+structure GeneralTriangleNCModel (Λ : Type) [Fintype Λ] [DecidableEq Λ] where
+  μ : Λ → ℝ
+  hμ_nonneg : ∀ l, 0 ≤ μ l
+  hμ_sum : ∑ l : Λ, μ l = 1
+  a_max : ℝ
+  ha_max_nonneg : 0 ≤ a_max
+  eA : Λ → ℝ
+  eB : Λ → ℝ
+  eC : Λ → ℝ
+  heA : ∀ l, 0 ≤ eA l ∧ eA l ≤ a_max
+  heB : ∀ l, 0 ≤ eB l ∧ eB l ≤ a_max
+  heC : ∀ l, 0 ≤ eC l ∧ eC l ≤ a_max
+  α : ℝ
+  p_d : ℝ
+  hα_pos : 0 < α
+  hα_le : α ≤ 1
+  hpd_nonneg : 0 ≤ p_d
+  hpd_le : p_d ≤ 1
+  Γ_AB : Λ → Λ → ℝ
+  Γ_AB_star : Λ → Λ → ℝ
+  Γ_AB_C : Λ → Λ → ℝ
+  Γ_BC : Λ → Λ → ℝ
+  Γ_BC_star : Λ → Λ → ℝ
+  Γ_BC_C : Λ → Λ → ℝ
+  Γ_CA : Λ → Λ → ℝ
+  Γ_CA_star : Λ → Λ → ℝ
+  Γ_CA_C : Λ → Λ → ℝ
+  hAB_nonneg : ∀ l' l, 0 ≤ Γ_AB l' l
+  hAB_col : ∀ l, ∑ l' : Λ, Γ_AB l' l = 1
+  hABs_nonneg : ∀ l' l, 0 ≤ Γ_AB_star l' l
+  hABC_nonneg : ∀ l' l, 0 ≤ Γ_AB_C l' l
+  hABC_col : ∀ l, ∑ l' : Λ, Γ_AB_C l' l = 1
+  hAB_sr : ∀ l' l, α * Γ_AB l' l + (1 - α) * Γ_AB_star l' l =
+    (1 - p_d) * (if l' = l then (1 : ℝ) else 0) + p_d * Γ_AB_C l' l
+  hBC_nonneg : ∀ l' l, 0 ≤ Γ_BC l' l
+  hBC_col : ∀ l, ∑ l' : Λ, Γ_BC l' l = 1
+  hBCs_nonneg : ∀ l' l, 0 ≤ Γ_BC_star l' l
+  hBCC_nonneg : ∀ l' l, 0 ≤ Γ_BC_C l' l
+  hBCC_col : ∀ l, ∑ l' : Λ, Γ_BC_C l' l = 1
+  hBC_sr : ∀ l' l, α * Γ_BC l' l + (1 - α) * Γ_BC_star l' l =
+    (1 - p_d) * (if l' = l then (1 : ℝ) else 0) + p_d * Γ_BC_C l' l
+  hCA_nonneg : ∀ l' l, 0 ≤ Γ_CA l' l
+  hCA_col : ∀ l, ∑ l' : Λ, Γ_CA l' l = 1
+  hCAs_nonneg : ∀ l' l, 0 ≤ Γ_CA_star l' l
+  hCAC_nonneg : ∀ l' l, 0 ≤ Γ_CA_C l' l
+  hCAC_col : ∀ l, ∑ l' : Λ, Γ_CA_C l' l = 1
+  hCA_sr : ∀ l' l, α * Γ_CA l' l + (1 - α) * Γ_CA_star l' l =
+    (1 - p_d) * (if l' = l then (1 : ℝ) else 0) + p_d * Γ_CA_C l' l
+
+namespace GeneralTriangleNCModel
+
+variable {Λ : Type} [Fintype Λ] [DecidableEq Λ]
+
+def qGain (Γ : Λ → Λ → ℝ) (e : Λ → ℝ) (l : Λ) : ℝ :=
+  (∑ l' : Λ, Γ l' l * e l') - e l
+
+def qLoss (Γ : Λ → Λ → ℝ) (e : Λ → ℝ) (l : Λ) : ℝ :=
+  e l - (∑ l' : Λ, Γ l' l * e l')
+
+def C_dst (M : GeneralTriangleNCModel Λ) : ℝ :=
+  (∑ l : Λ, M.μ l * qGain M.Γ_AB M.eB l) +
+  (∑ l : Λ, M.μ l * qGain M.Γ_BC M.eC l) +
+  (∑ l : Λ, M.μ l * qGain M.Γ_CA M.eA l)
+
+def C_src_loss (M : GeneralTriangleNCModel Λ) : ℝ :=
+  (∑ l : Λ, M.μ l * qLoss M.Γ_AB M.eA l) +
+  (∑ l : Λ, M.μ l * qLoss M.Γ_BC M.eB l) +
+  (∑ l : Λ, M.μ l * qLoss M.Γ_CA M.eC l)
+
+noncomputable def C_sym (M : GeneralTriangleNCModel Λ) : ℝ :=
+  (M.C_dst + M.C_src_loss) / 2
+
+def W_tot (M : GeneralTriangleNCModel Λ) : ℝ :=
+  M.C_dst - M.C_src_loss
+
+private lemma edge_gain_and_loss_bounds
+    (Γ Γ_star Γ_C : Λ → Λ → ℝ) (e_src e_dst : Λ → ℝ) (a_max α p_d : ℝ)
+    (hα_pos : 0 < α) (hα_le : α ≤ 1) (hpd_nonneg : 0 ≤ p_d)
+    (he_src : ∀ l, 0 ≤ e_src l ∧ e_src l ≤ a_max)
+    (he_dst : ∀ l, 0 ≤ e_dst l ∧ e_dst l ≤ a_max)
+    (hΓ_nonneg : ∀ l' l, 0 ≤ Γ l' l) (hΓ_col : ∀ l, ∑ l' : Λ, Γ l' l = 1)
+    (hΓs_nonneg : ∀ l' l, 0 ≤ Γ_star l' l)
+    (hΓC_nonneg : ∀ l' l, 0 ≤ Γ_C l' l) (hΓC_col : ∀ l, ∑ l' : Λ, Γ_C l' l = 1)
+    (h_sr : ∀ l' l, α * Γ l' l + (1 - α) * Γ_star l' l =
+      (1 - p_d) * (if l' = l then (1 : ℝ) else 0) + p_d * Γ_C l' l)
+    (l : Λ) :
+    qGain Γ e_dst l ≤ (a_max - e_dst l) * (p_d / α) ∧ qLoss Γ e_src l ≤ e_src l * (p_d / α) := by
+  have hoff : ∑ l' ∈ Finset.univ.erase l, Γ l' l ≤ p_d / α := by
+    have hpt : ∀ l' ∈ Finset.univ.erase l, Γ l' l ≤ (p_d / α) * Γ_C l' l := by
+      intro l' hl'
+      have hne : l' ≠ l := (Finset.mem_erase.mp hl').1
+      have hs := h_sr l' l
+      simp only [ite_eq_right_iff.mpr (fun h => (hne h).elim), mul_zero, zero_add] at hs
+      have hnn : 0 ≤ (1 - α) * Γ_star l' l := mul_nonneg (sub_nonneg.mpr hα_le) (hΓs_nonneg l' l)
+      have hmul : α * Γ l' l ≤ p_d * Γ_C l' l := by linarith
+      simpa [div_mul_eq_mul_div] using (le_div_iff₀' hα_pos).mpr hmul
+    calc
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l
+          ≤ ∑ l' ∈ Finset.univ.erase l, (p_d / α) * Γ_C l' l := Finset.sum_le_sum hpt
+      _ = (p_d / α) * ∑ l' ∈ Finset.univ.erase l, Γ_C l' l := by rw [← Finset.mul_sum]
+      _ ≤ (p_d / α) * ∑ l' : Λ, Γ_C l' l := by
+          apply mul_le_mul_of_nonneg_left _ (div_nonneg hpd_nonneg hα_pos.le)
+          exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.erase_subset l Finset.univ)
+            (fun x _ _ => hΓC_nonneg x l)
+      _ = p_d / α := by rw [hΓC_col l, mul_one]
+  constructor
+  · have hq : qGain Γ e_dst l = ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_dst l' - e_dst l) := by
+      unfold qGain
+      have hsub : (∑ l' : Λ, Γ l' l * e_dst l') - e_dst l =
+          ∑ l' : Λ, Γ l' l * (e_dst l' - e_dst l) := by
+        calc
+          (∑ l' : Λ, Γ l' l * e_dst l') - e_dst l
+              = (∑ l' : Λ, Γ l' l * e_dst l') - (∑ l' : Λ, Γ l' l) * e_dst l := by rw [hΓ_col l, one_mul]
+          _ = (∑ l' : Λ, Γ l' l * e_dst l') - ∑ l' : Λ, Γ l' l * e_dst l := by rw [Finset.sum_mul]
+          _ = ∑ l' : Λ, Γ l' l * (e_dst l' - e_dst l) := by
+              rw [← Finset.sum_sub_distrib]; apply Finset.sum_congr rfl; intro l' _; ring
+      rw [hsub, ← Finset.add_sum_erase _ _ (Finset.mem_univ l)]; simp
+    rw [hq]
+    calc
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_dst l' - e_dst l)
+          ≤ ∑ l' ∈ Finset.univ.erase l, Γ l' l * (a_max - e_dst l) := by
+            apply Finset.sum_le_sum; intro l' _
+            exact mul_le_mul_of_nonneg_left (sub_le_sub_right (he_dst l').2 _) (hΓ_nonneg l' l)
+      _ = (∑ l' ∈ Finset.univ.erase l, Γ l' l) * (a_max - e_dst l) := by rw [← Finset.sum_mul]
+      _ ≤ (p_d / α) * (a_max - e_dst l) :=
+          mul_le_mul_of_nonneg_right hoff (sub_nonneg.mpr (he_dst l).2)
+      _ = (a_max - e_dst l) * (p_d / α) := mul_comm _ _
+  · have hq : qLoss Γ e_src l = ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_src l - e_src l') := by
+      unfold qLoss
+      have hsub : e_src l - (∑ l' : Λ, Γ l' l * e_src l') =
+          ∑ l' : Λ, Γ l' l * (e_src l - e_src l') := by
+        calc
+          e_src l - (∑ l' : Λ, Γ l' l * e_src l')
+              = (∑ l' : Λ, Γ l' l) * e_src l - ∑ l' : Λ, Γ l' l * e_src l' := by rw [hΓ_col l, one_mul]
+          _ = (∑ l' : Λ, Γ l' l * e_src l) - ∑ l' : Λ, Γ l' l * e_src l' := by rw [Finset.sum_mul]
+          _ = ∑ l' : Λ, Γ l' l * (e_src l - e_src l') := by
+              rw [← Finset.sum_sub_distrib]; apply Finset.sum_congr rfl; intro l' _; ring
+      rw [hsub, ← Finset.add_sum_erase _ _ (Finset.mem_univ l)]; simp
+    rw [hq]
+    calc
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_src l - e_src l')
+          ≤ ∑ l' ∈ Finset.univ.erase l, Γ l' l * e_src l := by
+            apply Finset.sum_le_sum; intro l' _
+            apply mul_le_mul_of_nonneg_left _ (hΓ_nonneg l' l)
+            linarith [(he_src l').1]
+      _ = (∑ l' ∈ Finset.univ.erase l, Γ l' l) * e_src l := by rw [← Finset.sum_mul]
+      _ ≤ (p_d / α) * e_src l := mul_le_mul_of_nonneg_right hoff (he_src l).1
+      _ = e_src l * (p_d / α) := mul_comm _ _
+
+/-- **Work-Tolerant Triangle Noncontextuality Inequality (Zero Ontic Energy-Conservation Needed):**
+    Even WITHOUT assuming energy conservation on any edge, the symmetrized loop circulation
+    `C_sym = (C_dst + C_src_loss) / 2` obeys the exact telescoping bound
+      `C_sym ≤ (3 / 2) * (a_max * p_d / α)`,
+    equivalently `C_dst ≤ (3 / 2) * (a_max * p_d / α) + W_tot / 2`! -/
+theorem triangle_nc_work_tolerant_bound (M : GeneralTriangleNCModel Λ) :
+    M.C_sym ≤ (3 / 2) * (M.a_max * M.p_d / M.α) ∧
+    M.C_dst ≤ (3 / 2) * (M.a_max * M.p_d / M.α) + M.W_tot / 2 := by
+  have hmain : M.C_dst + M.C_src_loss ≤ 3 * (M.a_max * M.p_d / M.α) := by
+    unfold C_dst C_src_loss
+    have hcomb :
+        ((∑ l : Λ, M.μ l * qGain M.Γ_AB M.eB l) + (∑ l : Λ, M.μ l * qGain M.Γ_BC M.eC l) +
+          (∑ l : Λ, M.μ l * qGain M.Γ_CA M.eA l)) +
+        ((∑ l : Λ, M.μ l * qLoss M.Γ_AB M.eA l) + (∑ l : Λ, M.μ l * qLoss M.Γ_BC M.eB l) +
+          (∑ l : Λ, M.μ l * qLoss M.Γ_CA M.eC l)) =
+        ∑ l : Λ, M.μ l * ((qGain M.Γ_AB M.eB l + qLoss M.Γ_AB M.eA l) +
+          (qGain M.Γ_BC M.eC l + qLoss M.Γ_BC M.eB l) +
+          (qGain M.Γ_CA M.eA l + qLoss M.Γ_CA M.eC l)) := by
+      simp_rw [← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl; intro l _; ring
+    rw [hcomb]
+    have hpt : ∀ l : Λ,
+        M.μ l * ((qGain M.Γ_AB M.eB l + qLoss M.Γ_AB M.eA l) +
+          (qGain M.Γ_BC M.eC l + qLoss M.Γ_BC M.eB l) +
+          (qGain M.Γ_CA M.eA l + qLoss M.Γ_CA M.eC l)) ≤
+        M.μ l * (3 * (M.a_max * (M.p_d / M.α))) := by
+      intro l
+      obtain ⟨gAB, lAB⟩ := edge_gain_and_loss_bounds M.Γ_AB M.Γ_AB_star M.Γ_AB_C M.eA M.eB
+        M.a_max M.α M.p_d M.hα_pos M.hα_le M.hpd_nonneg M.heA M.heB M.hAB_nonneg M.hAB_col
+        M.hABs_nonneg M.hABC_nonneg M.hABC_col M.hAB_sr l
+      obtain ⟨gBC, lBC⟩ := edge_gain_and_loss_bounds M.Γ_BC M.Γ_BC_star M.Γ_BC_C M.eB M.eC
+        M.a_max M.α M.p_d M.hα_pos M.hα_le M.hpd_nonneg M.heB M.heC M.hBC_nonneg M.hBC_col
+        M.hBCs_nonneg M.hBCC_nonneg M.hBCC_col M.hBC_sr l
+      obtain ⟨gCA, lCA⟩ := edge_gain_and_loss_bounds M.Γ_CA M.Γ_CA_star M.Γ_CA_C M.eC M.eA
+        M.a_max M.α M.p_d M.hα_pos M.hα_le M.hpd_nonneg M.heC M.heA M.hCA_nonneg M.hCA_col
+        M.hCAs_nonneg M.hCAC_nonneg M.hCAC_col M.hCA_sr l
+      apply mul_le_mul_of_nonneg_left _ (M.hμ_nonneg l)
+      linarith
+    calc
+      ∑ l : Λ, M.μ l * ((qGain M.Γ_AB M.eB l + qLoss M.Γ_AB M.eA l) +
+          (qGain M.Γ_BC M.eC l + qLoss M.Γ_BC M.eB l) +
+          (qGain M.Γ_CA M.eA l + qLoss M.Γ_CA M.eC l))
+          ≤ ∑ l : Λ, M.μ l * (3 * (M.a_max * (M.p_d / M.α))) := Finset.sum_le_sum fun l _ => hpt l
+      _ = (∑ l : Λ, M.μ l) * (3 * (M.a_max * (M.p_d / M.α))) := by rw [← Finset.sum_mul]
+      _ = 3 * (M.a_max * M.p_d / M.α) := by rw [M.hμ_sum, one_mul]; ring
+  unfold C_sym W_tot
+  constructor <;> linarith
+
+end GeneralTriangleNCModel
+
+#print axioms GeneralTriangleNCModel.triangle_nc_work_tolerant_bound
+
 end ThermalPenrose

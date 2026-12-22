@@ -34,3 +34,4 @@ import ThermalPenrose
 #print axioms ThermalPenrose.TriangleNCModel.brox_triangle_unsharp_bound
 #print axioms ThermalPenrose.TriangleNCModel.brox_triangle_sharp_bound
 #print axioms ThermalPenrose.direction_aware_brox_conjecture_false
+#print axioms ThermalPenrose.GeneralTriangleNCModel.triangle_nc_work_tolerant_bound
