@@ -19,3 +19,4 @@ import ThermalPenrose.Obstruction
 import ThermalPenrose.Physics
 import ThermalPenrose.RelayLedger
 import ThermalPenrose.MethodSpec
+import ThermalPenrose.ComarContextuality

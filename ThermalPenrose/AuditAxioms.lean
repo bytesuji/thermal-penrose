@@ -29,3 +29,8 @@ import ThermalPenrose
 #print axioms ThermalPenrose.interval_cyclic_signs_refute_conductance_potential
 #print axioms ThermalPenrose.stage2_passes_implies_no_global_temp
 #print axioms ThermalPenrose.stage2c_signs_refute_conductance_potential
+#print axioms ThermalPenrose.ComarFiniteModel.comar_theorem1_tight
+#print axioms ThermalPenrose.ComarFiniteModel.comar_theorem1
+#print axioms ThermalPenrose.TriangleNCModel.brox_triangle_unsharp_bound
+#print axioms ThermalPenrose.TriangleNCModel.brox_triangle_sharp_bound
+#print axioms ThermalPenrose.direction_aware_brox_conjecture_false
