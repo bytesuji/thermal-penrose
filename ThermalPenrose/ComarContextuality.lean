@@ -30,6 +30,8 @@
   All theorems use ZERO `sorry` and depend strictly on `[propext, Classical.choice, Quot.sound]`.
 -/
 import Mathlib.Basic.Real.Basic
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Data.Fin.Basic
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -873,5 +875,403 @@ theorem below_purity_threshold_no_nc_violation
 #print axioms lab_frame_purity_threshold_unsharp
 #print axioms lab_frame_purity_threshold_sharp
 #print axioms below_purity_threshold_no_nc_violation
+
+/-! ## `k`-Step Divisible Composition Bound, Exact `3 Θ √δ` Noise-Tolerant Optimum,
+        and Lab-Frame Total-Variation / Maximal-Epistemicity Theorem -/
+
+/-- Column-stochastic `k`-fold Markov composition `Γ^k` on finite `Λ`. -/
+def matMul {Λ : Type} [Fintype Λ] (A B : Λ → Λ → ℝ) (l' l : Λ) : ℝ :=
+  ∑ m : Λ, A l' m * B m l
+
+def matPow {Λ : Type} [Fintype Λ] [DecidableEq Λ] (Γ : Λ → Λ → ℝ) : ℕ → Λ → Λ → ℝ
+  | 0, l', l => if l' = l then 1 else 0
+  | k + 1, l', l => matMul Γ (matPow Γ k) l' l
+
+lemma matPow_nonneg {Λ : Type} [Fintype Λ] [DecidableEq Λ] (Γ : Λ → Λ → ℝ)
+    (hΓ : ∀ l' l, 0 ≤ Γ l' l) : ∀ k l' l, 0 ≤ matPow Γ k l' l
+  | 0, l', l => by simp only [matPow]; split_ifs <;> norm_num
+  | k + 1, l', l => by
+      simp only [matPow, matMul]
+      exact Finset.sum_nonneg fun m _ => mul_nonneg (hΓ l' m) (matPow_nonneg Γ hΓ k m l)
+
+lemma matPow_col {Λ : Type} [Fintype Λ] [DecidableEq Λ] (Γ : Λ → Λ → ℝ)
+    (hcol : ∀ l, ∑ l' : Λ, Γ l' l = 1) : ∀ k l, ∑ l' : Λ, matPow Γ k l' l = 1
+  | 0, l => by simp [matPow]
+  | k + 1, l => by
+      simp only [matPow, matMul]
+      rw [Finset.sum_comm]
+      calc
+        ∑ m : Λ, ∑ l' : Λ, Γ l' m * matPow Γ k m l
+            = ∑ m : Λ, (∑ l' : Λ, Γ l' m) * matPow Γ k m l := by
+              apply Finset.sum_congr rfl; intro m _; rw [← Finset.sum_mul]
+        _ = ∑ m : Λ, matPow Γ k m l := by
+              apply Finset.sum_congr rfl; intro m _; rw [hcol m, one_mul]
+        _ = 1 := matPow_col Γ hcol k l
+
+lemma diag_le_one_of_col {Λ : Type} [Fintype Λ] [DecidableEq Λ] (Γ : Λ → Λ → ℝ)
+    (hnn : ∀ l' l, 0 ≤ Γ l' l) (hcol : ∀ l, ∑ l' : Λ, Γ l' l = 1) (l : Λ) :
+    Γ l l ≤ 1 := by
+  have hsub := Finset.single_le_sum (f := fun l' => Γ l' l) (fun x _ => hnn x l) (Finset.mem_univ l)
+  linarith [hcol l]
+
+/-- **Unmeasured `k`-Step Divisible Escape Union Bound:**
+    If each elementary step `Γ` has off-diagonal escape mass `1 - Γ(l|l) ≤ r` (e.g. `r = p_d_step / α`),
+    then its `k`-fold unmeasured composition `Γ^k` obeys `∑_{l' ≠ l} Γ^k(l'|l) ≤ k * r` for every `l`! -/
+lemma matPow_offdiag_le {Λ : Type} [Fintype Λ] [DecidableEq Λ] (Γ : Λ → Λ → ℝ)
+    (hnn : ∀ l' l, 0 ≤ Γ l' l) (hcol : ∀ l, ∑ l' : Λ, Γ l' l = 1) (r : ℝ)
+    (hstep : ∀ l, ∑ l' ∈ Finset.univ.erase l, Γ l' l ≤ r) :
+    ∀ k l, ∑ l' ∈ Finset.univ.erase l, matPow Γ k l' l ≤ (k : ℝ) * r
+  | 0, l => by
+      have h0 : ∑ l' ∈ Finset.univ.erase l, matPow Γ 0 l' l = 0 := by
+        apply Finset.sum_eq_zero; intro l' hl'
+        have hne : l' ≠ l := (Finset.mem_erase.mp hl').1
+        simp [matPow, hne]
+      rw [h0]; simp
+  | k + 1, l => by
+      have hcol_kp1 := matPow_col Γ hcol (k + 1) l
+      have hcol_k := matPow_col Γ hcol k l
+      have hcol_1 := hcol l
+      have hoff_kp1 : ∑ l' ∈ Finset.univ.erase l, matPow Γ (k + 1) l' l = 1 - matPow Γ (k + 1) l l := by
+        have := Finset.add_sum_erase Finset.univ (fun l' => matPow Γ (k + 1) l' l) (Finset.mem_univ l)
+        linarith
+      have hoff_k : ∑ l' ∈ Finset.univ.erase l, matPow Γ k l' l = 1 - matPow Γ k l l := by
+        have := Finset.add_sum_erase Finset.univ (fun l' => matPow Γ k l' l) (Finset.mem_univ l)
+        linarith
+      have hoff_1 : ∑ l' ∈ Finset.univ.erase l, Γ l' l = 1 - Γ l l := by
+        have := Finset.add_sum_erase Finset.univ (fun l' => Γ l' l) (Finset.mem_univ l)
+        linarith
+      have hdiag_ge : Γ l l * matPow Γ k l l ≤ matPow Γ (k + 1) l l := by
+        simp only [matPow, matMul]
+        exact Finset.single_le_sum (f := fun m => Γ l m * matPow Γ k m l)
+          (fun m _ => mul_nonneg (hnn l m) (matPow_nonneg Γ hnn k m l)) (Finset.mem_univ l)
+      have hΓ_le1 : Γ l l ≤ 1 := diag_le_one_of_col Γ hnn hcol l
+      have hΓ_nn : 0 ≤ Γ l l := hnn l l
+      have hih : 1 - matPow Γ k l l ≤ (k : ℝ) * r := by
+        rw [← hoff_k]; exact matPow_offdiag_le Γ hnn hcol r hstep k l
+      have h1 : 1 - Γ l l ≤ r := by rw [← hoff_1]; exact hstep l
+      have h1mk_nn : 0 ≤ 1 - matPow Γ k l l := by
+        rw [← hoff_k]
+        exact Finset.sum_nonneg fun x _ => matPow_nonneg Γ hnn k x l
+      have hprod : Γ l l * (1 - matPow Γ k l l) ≤ 1 * ((k : ℝ) * r) :=
+        mul_le_mul hΓ_le1 hih h1mk_nn (by norm_num)
+      rw [hoff_kp1]
+      push_cast
+      nlinarith
+
+/-- Helper: given any column-stochastic `Γ` with off-diagonal mass bounded by `R`,
+    both gain and loss obey the telescoping bounds `(a_max - e_dst) * R` and `e_src * R`. -/
+private lemma edge_gain_loss_of_offdiag {Λ : Type} [Fintype Λ] [DecidableEq Λ]
+    (Γ : Λ → Λ → ℝ) (e_src e_dst : Λ → ℝ) (a_max R : ℝ)
+    (he_src : ∀ l, 0 ≤ e_src l ∧ e_src l ≤ a_max)
+    (he_dst : ∀ l, 0 ≤ e_dst l ∧ e_dst l ≤ a_max)
+    (hΓ_nn : ∀ l' l, 0 ≤ Γ l' l) (hΓ_col : ∀ l, ∑ l' : Λ, Γ l' l = 1)
+    (hoff : ∀ l, ∑ l' ∈ Finset.univ.erase l, Γ l' l ≤ R) (l : Λ) :
+    GeneralTriangleNCModel.qGain Γ e_dst l ≤ (a_max - e_dst l) * R ∧
+    GeneralTriangleNCModel.qLoss Γ e_src l ≤ e_src l * R ∧
+    -(e_dst l * R) ≤ GeneralTriangleNCModel.qGain Γ e_dst l ∧
+    -((a_max - e_src l) * R) ≤ GeneralTriangleNCModel.qLoss Γ e_src l := by
+  have hqg : GeneralTriangleNCModel.qGain Γ e_dst l =
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_dst l' - e_dst l) := by
+    unfold GeneralTriangleNCModel.qGain
+    have hsub : (∑ l' : Λ, Γ l' l * e_dst l') - e_dst l =
+        ∑ l' : Λ, Γ l' l * (e_dst l' - e_dst l) := by
+      calc
+        (∑ l' : Λ, Γ l' l * e_dst l') - e_dst l
+            = (∑ l' : Λ, Γ l' l * e_dst l') - (∑ l' : Λ, Γ l' l) * e_dst l := by rw [hΓ_col l, one_mul]
+        _ = (∑ l' : Λ, Γ l' l * e_dst l') - ∑ l' : Λ, Γ l' l * e_dst l := by rw [Finset.sum_mul]
+        _ = ∑ l' : Λ, Γ l' l * (e_dst l' - e_dst l) := by
+            rw [← Finset.sum_sub_distrib]; apply Finset.sum_congr rfl; intro l' _; ring
+    rw [hsub, ← Finset.add_sum_erase _ _ (Finset.mem_univ l)]; simp
+  have hql : GeneralTriangleNCModel.qLoss Γ e_src l =
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_src l - e_src l') := by
+    unfold GeneralTriangleNCModel.qLoss
+    have hsub : e_src l - (∑ l' : Λ, Γ l' l * e_src l') =
+        ∑ l' : Λ, Γ l' l * (e_src l - e_src l') := by
+      calc
+        e_src l - (∑ l' : Λ, Γ l' l * e_src l')
+            = (∑ l' : Λ, Γ l' l) * e_src l - ∑ l' : Λ, Γ l' l * e_src l' := by rw [hΓ_col l, one_mul]
+        _ = (∑ l' : Λ, Γ l' l * e_src l) - ∑ l' : Λ, Γ l' l * e_src l' := by rw [Finset.sum_mul]
+        _ = ∑ l' : Λ, Γ l' l * (e_src l - e_src l') := by
+            rw [← Finset.sum_sub_distrib]; apply Finset.sum_congr rfl; intro l' _; ring
+    rw [hsub, ← Finset.add_sum_erase _ _ (Finset.mem_univ l)]; simp
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [hqg]
+    calc
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_dst l' - e_dst l)
+          ≤ ∑ l' ∈ Finset.univ.erase l, Γ l' l * (a_max - e_dst l) :=
+            Finset.sum_le_sum fun l' _ => mul_le_mul_of_nonneg_left (sub_le_sub_right (he_dst l').2 _) (hΓ_nn l' l)
+      _ = (∑ l' ∈ Finset.univ.erase l, Γ l' l) * (a_max - e_dst l) := by rw [← Finset.sum_mul]
+      _ ≤ R * (a_max - e_dst l) := mul_le_mul_of_nonneg_right (hoff l) (sub_nonneg.mpr (he_dst l).2)
+      _ = (a_max - e_dst l) * R := mul_comm _ _
+  · rw [hql]
+    calc
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_src l - e_src l')
+          ≤ ∑ l' ∈ Finset.univ.erase l, Γ l' l * e_src l :=
+            Finset.sum_le_sum fun l' _ => mul_le_mul_of_nonneg_left (by linarith [(he_src l').1]) (hΓ_nn l' l)
+      _ = (∑ l' ∈ Finset.univ.erase l, Γ l' l) * e_src l := by rw [← Finset.sum_mul]
+      _ ≤ R * e_src l := mul_le_mul_of_nonneg_right (hoff l) (he_src l).1
+      _ = e_src l * R := mul_comm _ _
+  · rw [hqg]
+    have h1 : ∑ l' ∈ Finset.univ.erase l, Γ l' l * (-e_dst l) ≤
+        ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_dst l' - e_dst l) :=
+      Finset.sum_le_sum fun l' _ => mul_le_mul_of_nonneg_left (by linarith [(he_dst l').1]) (hΓ_nn l' l)
+    have h2 : -(e_dst l * R) ≤ ∑ l' ∈ Finset.univ.erase l, Γ l' l * (-e_dst l) := by
+      rw [← Finset.sum_mul]
+      have hm := mul_le_mul_of_nonneg_right (hoff l) (he_dst l).1
+      linarith
+    exact le_trans h2 h1
+  · rw [hql]
+    have h1 : ∑ l' ∈ Finset.univ.erase l, Γ l' l * (-(a_max - e_src l)) ≤
+        ∑ l' ∈ Finset.univ.erase l, Γ l' l * (e_src l - e_src l') :=
+      Finset.sum_le_sum fun l' _ => mul_le_mul_of_nonneg_left (by linarith [(he_src l').2]) (hΓ_nn l' l)
+    have h2 : -((a_max - e_src l) * R) ≤ ∑ l' ∈ Finset.univ.erase l, Γ l' l * (-(a_max - e_src l)) := by
+      rw [← Finset.sum_mul]
+      have hm := mul_le_mul_of_nonneg_right (hoff l) (sub_nonneg.mpr (he_src l).2)
+      linarith
+    exact le_trans h2 h1
+
+/-- **Divisible `k`-Step Triangle Noncontextuality Inequality:**
+    If each edge's evolution is the `k`-fold composition `Γ_e = matPow Γ_e_step k` of an
+    elementary step obeying Comar stochastic reversibility `(α, p_d_step)` (so per-step escape
+    `≤ p_d_step / α`), then even WITHOUT intermediate measurements or ontic energy conservation,
+      `|C_sym(Γ^k)| ≤ (3 / 2) * k * (a_max * p_d_step / α)`. -/
+theorem k_step_divisible_triangle_nc_bound {Λ : Type} [Fintype Λ] [DecidableEq Λ]
+    (M : GeneralTriangleNCModel Λ) (k : ℕ) :
+    let C_dst_k :=
+      (∑ l : Λ, M.μ l * GeneralTriangleNCModel.qGain (matPow M.Γ_AB k) M.eB l) +
+      (∑ l : Λ, M.μ l * GeneralTriangleNCModel.qGain (matPow M.Γ_BC k) M.eC l) +
+      (∑ l : Λ, M.μ l * GeneralTriangleNCModel.qGain (matPow M.Γ_CA k) M.eA l)
+    let C_src_k :=
+      (∑ l : Λ, M.μ l * GeneralTriangleNCModel.qLoss (matPow M.Γ_AB k) M.eA l) +
+      (∑ l : Λ, M.μ l * GeneralTriangleNCModel.qLoss (matPow M.Γ_BC k) M.eB l) +
+      (∑ l : Λ, M.μ l * GeneralTriangleNCModel.qLoss (matPow M.Γ_CA k) M.eC l)
+    |(C_dst_k + C_src_k) / 2| ≤ (3 / 2) * (k : ℝ) * (M.a_max * M.p_d / M.α) := by
+  intro C_dst_k C_src_k
+  have hoff_step : ∀ (Γ Γ_star Γ_C : Λ → Λ → ℝ),
+      (∀ l' l, 0 ≤ Γ_star l' l) → (∀ l' l, 0 ≤ Γ_C l' l) → (∀ l, ∑ l' : Λ, Γ_C l' l = 1) →
+      (∀ l' l, M.α * Γ l' l + (1 - M.α) * Γ_star l' l =
+        (1 - M.p_d) * (if l' = l then (1 : ℝ) else 0) + M.p_d * Γ_C l' l) →
+      ∀ l, ∑ l' ∈ Finset.univ.erase l, Γ l' l ≤ M.p_d / M.α := by
+    intro Γ Γ_star Γ_C hsn hcn hcc hsr l
+    have hpt : ∀ l' ∈ Finset.univ.erase l, Γ l' l ≤ (M.p_d / M.α) * Γ_C l' l := by
+      intro l' hl'
+      have hne : l' ≠ l := (Finset.mem_erase.mp hl').1
+      have hs := hsr l' l
+      simp only [ite_eq_right_iff.mpr (fun h => (hne h).elim), mul_zero, zero_add] at hs
+      have hnn : 0 ≤ (1 - M.α) * Γ_star l' l := mul_nonneg (sub_nonneg.mpr M.hα_le) (hsn l' l)
+      have hmul : M.α * Γ l' l ≤ M.p_d * Γ_C l' l := by linarith
+      simpa [div_mul_eq_mul_div] using (le_div_iff₀' M.hα_pos).mpr hmul
+    calc
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l
+          ≤ ∑ l' ∈ Finset.univ.erase l, (M.p_d / M.α) * Γ_C l' l := Finset.sum_le_sum hpt
+      _ = (M.p_d / M.α) * ∑ l' ∈ Finset.univ.erase l, Γ_C l' l := by rw [← Finset.mul_sum]
+      _ ≤ (M.p_d / M.α) * ∑ l' : Λ, Γ_C l' l := by
+          apply mul_le_mul_of_nonneg_left _ (div_nonneg M.hpd_nonneg M.hα_pos.le)
+          exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.erase_subset l Finset.univ)
+            (fun x _ _ => hcn x l)
+      _ = M.p_d / M.α := by rw [hcc l, mul_one]
+  have hoff_AB := matPow_offdiag_le M.Γ_AB M.hAB_nonneg M.hAB_col (M.p_d / M.α)
+    (hoff_step M.Γ_AB M.Γ_AB_star M.Γ_AB_C M.hABs_nonneg M.hABC_nonneg M.hABC_col M.hAB_sr) k
+  have hoff_BC := matPow_offdiag_le M.Γ_BC M.hBC_nonneg M.hBC_col (M.p_d / M.α)
+    (hoff_step M.Γ_BC M.Γ_BC_star M.Γ_BC_C M.hBCs_nonneg M.hBCC_nonneg M.hBCC_col M.hBC_sr) k
+  have hoff_CA := matPow_offdiag_le M.Γ_CA M.hCA_nonneg M.hCA_col (M.p_d / M.α)
+    (hoff_step M.Γ_CA M.Γ_CA_star M.Γ_CA_C M.hCAs_nonneg M.hCAC_nonneg M.hCAC_col M.hCA_sr) k
+  let R : ℝ := (k : ℝ) * (M.p_d / M.α)
+  have hcomb : (C_dst_k + C_src_k) / 2 =
+      ∑ l : Λ, M.μ l * (((GeneralTriangleNCModel.qGain (matPow M.Γ_AB k) M.eB l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_AB k) M.eA l) +
+        (GeneralTriangleNCModel.qGain (matPow M.Γ_BC k) M.eC l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_BC k) M.eB l) +
+        (GeneralTriangleNCModel.qGain (matPow M.Γ_CA k) M.eA l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_CA k) M.eC l)) / 2) := by
+    dsimp only [C_dst_k, C_src_k]
+    rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib,
+        ← Finset.sum_add_distrib, ← Finset.sum_add_distrib, Finset.sum_div]
+    apply Finset.sum_congr rfl; intro l _; ring
+  have hpt : ∀ l : Λ,
+      |((GeneralTriangleNCModel.qGain (matPow M.Γ_AB k) M.eB l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_AB k) M.eA l) +
+        (GeneralTriangleNCModel.qGain (matPow M.Γ_BC k) M.eC l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_BC k) M.eB l) +
+        (GeneralTriangleNCModel.qGain (matPow M.Γ_CA k) M.eA l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_CA k) M.eC l)) / 2| ≤ (3 / 2) * M.a_max * R := by
+    intro l
+    obtain ⟨gABu, lABu, gABl, lABl⟩ := edge_gain_loss_of_offdiag (matPow M.Γ_AB k) M.eA M.eB M.a_max R
+      M.heA M.heB (matPow_nonneg M.Γ_AB M.hAB_nonneg k) (matPow_col M.Γ_AB M.hAB_col k) hoff_AB l
+    obtain ⟨gBCu, lBCu, gBCl, lBCl⟩ := edge_gain_loss_of_offdiag (matPow M.Γ_BC k) M.eB M.eC M.a_max R
+      M.heB M.heC (matPow_nonneg M.Γ_BC M.hBC_nonneg k) (matPow_col M.Γ_BC M.hBC_col k) hoff_BC l
+    obtain ⟨gCAu, lCAu, gCAl, lCAl⟩ := edge_gain_loss_of_offdiag (matPow M.Γ_CA k) M.eC M.eA M.a_max R
+      M.heC M.heA (matPow_nonneg M.Γ_CA M.hCA_nonneg k) (matPow_col M.Γ_CA M.hCA_col k) hoff_CA l
+    rw [abs_le]
+    constructor <;> linarith
+  rw [hcomb]
+  calc
+    |∑ l : Λ, M.μ l * (((GeneralTriangleNCModel.qGain (matPow M.Γ_AB k) M.eB l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_AB k) M.eA l) +
+        (GeneralTriangleNCModel.qGain (matPow M.Γ_BC k) M.eC l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_BC k) M.eB l) +
+        (GeneralTriangleNCModel.qGain (matPow M.Γ_CA k) M.eA l +
+        GeneralTriangleNCModel.qLoss (matPow M.Γ_CA k) M.eC l)) / 2)|
+        ≤ ∑ l : Λ, |M.μ l * (((GeneralTriangleNCModel.qGain (matPow M.Γ_AB k) M.eB l +
+            GeneralTriangleNCModel.qLoss (matPow M.Γ_AB k) M.eA l) +
+            (GeneralTriangleNCModel.qGain (matPow M.Γ_BC k) M.eC l +
+            GeneralTriangleNCModel.qLoss (matPow M.Γ_BC k) M.eB l) +
+            (GeneralTriangleNCModel.qGain (matPow M.Γ_CA k) M.eA l +
+            GeneralTriangleNCModel.qLoss (matPow M.Γ_CA k) M.eC l)) / 2)| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ l : Λ, M.μ l * ((3 / 2) * M.a_max * R) := by
+          apply Finset.sum_le_sum; intro l _
+          rw [abs_mul, abs_of_nonneg (M.hμ_nonneg l)]
+          exact mul_le_mul_of_nonneg_left (hpt l) (M.hμ_nonneg l)
+    _ = (∑ l : Λ, M.μ l) * ((3 / 2) * M.a_max * R) := by rw [← Finset.sum_mul]
+    _ = (3 / 2) * (k : ℝ) * (M.a_max * M.p_d / M.α) := by rw [M.hμ_sum, one_mul]; dsimp only [R]; ring
+
+/-- **Exact Noise-Tolerant `k`-Step Divisible Bound Optimum (`3 Θ √δ`):**
+    When each sub-step has disturbance `p_d_step = sin²(Θ / (2k)) + δ` (unitary angle `Θ / k` plus
+    per-step noise `δ > 0`), the `k`-step Triangle NC bound `3 k (sin²(Θ / (2k)) + δ)` satisfies:
+    1. Upper bound via `sin²(x) ≤ x²`: `3 k (sin²(Θ / (2k)) + δ) ≤ 3 k (Θ² / (4k²) + δ)`.
+    2. Exact global AM-GM floor over all real `k > 0`: `3 Θ √δ ≤ 3 k (Θ² / (4k²) + δ)`,
+       achieved with exact equality at `k* = Θ / (2 √δ)`.
+    3. For any integer `k ≥ 1` with `Θ / (2 √δ) ≤ k ≤ Θ / (2 √δ) + 1`, the achievable integer-step
+       bound satisfies `3 k (sin²(Θ / (2k)) + δ) ≤ 3 Θ √δ + 3 δ`. -/
+theorem noisy_divisible_bound_optimum {Θ δ : ℝ} (hΘ : 0 ≤ Θ) (hδ : 0 < δ) :
+    (∀ k : ℝ, 0 < k →
+      3 * k * (Real.sin (Θ / (2 * k)) ^ 2 + δ) ≤ 3 * k * (Θ ^ 2 / (4 * k ^ 2) + δ)) ∧
+    (∀ k : ℝ, 0 < k →
+      3 * Θ * Real.sqrt δ ≤ 3 * k * (Θ ^ 2 / (4 * k ^ 2) + δ)) ∧
+    (0 < Θ →
+      let k_star := Θ / (2 * Real.sqrt δ)
+      3 * k_star * (Θ ^ 2 / (4 * k_star ^ 2) + δ) = 3 * Θ * Real.sqrt δ) ∧
+    (∀ k : ℝ, Θ / (2 * Real.sqrt δ) ≤ k → k ≤ Θ / (2 * Real.sqrt δ) + 1 → 0 < k →
+      3 * k * (Real.sin (Θ / (2 * k)) ^ 2 + δ) ≤ 3 * Θ * Real.sqrt δ + 3 * δ) := by
+  have hsq : Real.sqrt δ ^ 2 = δ := Real.sq_sqrt hδ.le
+  have hsqrt_pos : 0 < Real.sqrt δ := Real.sqrt_pos.mpr hδ
+  have hsin_ub : ∀ k : ℝ, 0 < k →
+      3 * k * (Real.sin (Θ / (2 * k)) ^ 2 + δ) ≤ 3 * k * (Θ ^ 2 / (4 * k ^ 2) + δ) := by
+    intro k hk
+    have hsin : |Real.sin (Θ / (2 * k))| ≤ |Θ / (2 * k)| := Real.abs_sin_le_abs
+    have hsin2 : Real.sin (Θ / (2 * k)) ^ 2 ≤ (Θ / (2 * k)) ^ 2 := by
+      have := sq_le_sq.mpr hsin
+      exact this
+    have heq : (Θ / (2 * k)) ^ 2 = Θ ^ 2 / (4 * k ^ 2) := by ring
+    rw [heq] at hsin2
+    nlinarith
+  refine ⟨hsin_ub, ?_, ?_, ?_⟩
+  · intro k hk
+    have hne : k ≠ 0 := hk.ne'
+    have hsq_nn : 0 ≤ (Θ / (2 * k) - Real.sqrt δ) ^ 2 := sq_nonneg _
+    have hexp : 3 * k * (Θ ^ 2 / (4 * k ^ 2) + δ) - 3 * Θ * Real.sqrt δ =
+        3 * k * (Θ / (2 * k) - Real.sqrt δ) ^ 2 := by
+      field_simp [hne]
+      nlinarith [hsq]
+    nlinarith
+  · intro hΘp
+    dsimp only
+    have hne : Θ ≠ 0 := hΘp.ne'
+    have hne2 : Real.sqrt δ ≠ 0 := hsqrt_pos.ne'
+    field_simp [hne, hne2]
+    nlinarith [hsq]
+  · intro k hlo hhi hk
+    have h1 := hsin_ub k hk
+    have hne : k ≠ 0 := hk.ne'
+    have hne2 : Real.sqrt δ ≠ 0 := hsqrt_pos.ne'
+    have hmul : Θ ≤ 2 * k * Real.sqrt δ := by
+      have := (div_le_iff₀ (by positivity : 0 < 2 * Real.sqrt δ)).mp hlo
+      linarith
+    have hterm1 : 3 * Θ ^ 2 / (4 * k) ≤ (3 / 2) * Θ * Real.sqrt δ := by
+      rw [div_le_iff₀ (by positivity : 0 < 4 * k)]
+      nlinarith
+    have hterm2 : 3 * k * δ ≤ (3 / 2) * Θ * Real.sqrt δ + 3 * δ := by
+      have hmul2 : 2 * k * Real.sqrt δ ≤ Θ + 2 * Real.sqrt δ := by
+        have h' : k * (2 * Real.sqrt δ) ≤ (Θ / (2 * Real.sqrt δ) + 1) * (2 * Real.sqrt δ) :=
+          mul_le_mul_of_nonneg_right hhi (by positivity)
+        have hsimp : (Θ / (2 * Real.sqrt δ) + 1) * (2 * Real.sqrt δ) = Θ + 2 * Real.sqrt δ := by
+          field_simp [hne2]
+        linarith
+      have hmul3 := mul_le_mul_of_nonneg_right hmul2 hsqrt_pos.le
+      nlinarith [hsq]
+    have hrewrite : 3 * k * (Θ ^ 2 / (4 * k ^ 2) + δ) = 3 * Θ ^ 2 / (4 * k) + 3 * k * δ := by
+      field_simp [hne]
+    linarith
+
+/-- Total variation distance `TV(μ₁, μ₂) = (1/2) ∑_λ |μ₁(λ) - μ₂(λ)|` on finite `Λ`. -/
+noncomputable def totalVariation {Λ : Type} [Fintype Λ] (μ₁ μ₂ : Λ → ℝ) : ℝ :=
+  (∑ l : Λ, |μ₁ l - μ₂ l|) / 2
+
+/-- **Lab-Frame Total-Variation / Maximal-Epistemicity Triangle NC Inequality (ZERO `ρ_eff` Extrapolation!):**
+    For ANY two actually-prepared distributions `μ₁, μ₂` on the same transformation-NC model
+    `M` (no ontic energy-conservation assumption, no extension to unprepared pure states `ρ_eff`!),
+      `|C_sym(μ₁) - C_sym(μ₂)| / 2 ≤ TV(μ₁, μ₂) * (3 / 2) * (a_max * p_d / α)`.
+    Consequently, any maximally-epistemic model (`TV(μ₁, μ₂) ≤ D_op(ρ₁, ρ₂)`) satisfies
+    `ε`-independent violation whenever `|C_sym_lab(ρ₁) - C_sym_lab(ρ₂)| / (2 D_op(ρ₁, ρ₂)) > (3/2)(a_max p_d / α)`. -/
+theorem triangle_nc_tv_bound {Λ : Type} [Fintype Λ] [DecidableEq Λ]
+    (M : GeneralTriangleNCModel Λ) (μ₁ μ₂ : Λ → ℝ) :
+    let cSym (l : Λ) : ℝ :=
+      ((GeneralTriangleNCModel.qGain M.Γ_AB M.eB l + GeneralTriangleNCModel.qLoss M.Γ_AB M.eA l) +
+       (GeneralTriangleNCModel.qGain M.Γ_BC M.eC l + GeneralTriangleNCModel.qLoss M.Γ_BC M.eB l) +
+       (GeneralTriangleNCModel.qGain M.Γ_CA M.eA l + GeneralTriangleNCModel.qLoss M.Γ_CA M.eC l)) / 2
+    |((∑ l : Λ, μ₁ l * cSym l) - (∑ l : Λ, μ₂ l * cSym l))| / 2 ≤
+      totalVariation μ₁ μ₂ * ((3 / 2) * (M.a_max * M.p_d / M.α)) := by
+  intro cSym
+  have hoff_step : ∀ (Γ Γ_star Γ_C : Λ → Λ → ℝ),
+      (∀ l' l, 0 ≤ Γ_star l' l) → (∀ l' l, 0 ≤ Γ_C l' l) → (∀ l, ∑ l' : Λ, Γ_C l' l = 1) →
+      (∀ l' l, M.α * Γ l' l + (1 - M.α) * Γ_star l' l =
+        (1 - M.p_d) * (if l' = l then (1 : ℝ) else 0) + M.p_d * Γ_C l' l) →
+      ∀ l, ∑ l' ∈ Finset.univ.erase l, Γ l' l ≤ M.p_d / M.α := by
+    intro Γ Γ_star Γ_C hsn hcn hcc hsr l
+    have hpt : ∀ l' ∈ Finset.univ.erase l, Γ l' l ≤ (M.p_d / M.α) * Γ_C l' l := by
+      intro l' hl'
+      have hne : l' ≠ l := (Finset.mem_erase.mp hl').1
+      have hs := hsr l' l
+      simp only [ite_eq_right_iff.mpr (fun h => (hne h).elim), mul_zero, zero_add] at hs
+      have hnn : 0 ≤ (1 - M.α) * Γ_star l' l := mul_nonneg (sub_nonneg.mpr M.hα_le) (hsn l' l)
+      have hmul : M.α * Γ l' l ≤ M.p_d * Γ_C l' l := by linarith
+      simpa [div_mul_eq_mul_div] using (le_div_iff₀' M.hα_pos).mpr hmul
+    calc
+      ∑ l' ∈ Finset.univ.erase l, Γ l' l
+          ≤ ∑ l' ∈ Finset.univ.erase l, (M.p_d / M.α) * Γ_C l' l := Finset.sum_le_sum hpt
+      _ = (M.p_d / M.α) * ∑ l' ∈ Finset.univ.erase l, Γ_C l' l := by rw [← Finset.mul_sum]
+      _ ≤ (M.p_d / M.α) * ∑ l' : Λ, Γ_C l' l := by
+          apply mul_le_mul_of_nonneg_left _ (div_nonneg M.hpd_nonneg M.hα_pos.le)
+          exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.erase_subset l Finset.univ)
+            (fun x _ _ => hcn x l)
+      _ = M.p_d / M.α := by rw [hcc l, mul_one]
+  have hoff_AB := hoff_step M.Γ_AB M.Γ_AB_star M.Γ_AB_C M.hABs_nonneg M.hABC_nonneg M.hABC_col M.hAB_sr
+  have hoff_BC := hoff_step M.Γ_BC M.Γ_BC_star M.Γ_BC_C M.hBCs_nonneg M.hBCC_nonneg M.hBCC_col M.hBC_sr
+  have hoff_CA := hoff_step M.Γ_CA M.Γ_CA_star M.Γ_CA_C M.hCAs_nonneg M.hCAC_nonneg M.hCAC_col M.hCA_sr
+  let B : ℝ := (3 / 2) * (M.a_max * M.p_d / M.α)
+  have hc_bound : ∀ l : Λ, |cSym l| ≤ B := by
+    intro l
+    obtain ⟨gABu, lABu, gABl, lABl⟩ := edge_gain_loss_of_offdiag M.Γ_AB M.eA M.eB M.a_max (M.p_d / M.α)
+      M.heA M.heB M.hAB_nonneg M.hAB_col hoff_AB l
+    obtain ⟨gBCu, lBCu, gBCl, lBCl⟩ := edge_gain_loss_of_offdiag M.Γ_BC M.eB M.eC M.a_max (M.p_d / M.α)
+      M.heB M.heC M.hBC_nonneg M.hBC_col hoff_BC l
+    obtain ⟨gCAu, lCAu, gCAl, lCAl⟩ := edge_gain_loss_of_offdiag M.Γ_CA M.eC M.eA M.a_max (M.p_d / M.α)
+      M.heC M.heA M.hCA_nonneg M.hCA_col hoff_CA l
+    dsimp only [cSym, B]
+    have hmul_eq : M.a_max * (M.p_d / M.α) = M.a_max * M.p_d / M.α := by ring
+    rw [abs_le]
+    constructor <;> linarith
+  have hdiff : (∑ l : Λ, μ₁ l * cSym l) - (∑ l : Λ, μ₂ l * cSym l) =
+      ∑ l : Λ, (μ₁ l - μ₂ l) * cSym l := by
+    rw [← Finset.sum_sub_distrib]
+    apply Finset.sum_congr rfl; intro l _; ring
+  have hsum_le : |∑ l : Λ, (μ₁ l - μ₂ l) * cSym l| ≤ (∑ l : Λ, |μ₁ l - μ₂ l|) * B := by
+    calc
+      |∑ l : Λ, (μ₁ l - μ₂ l) * cSym l|
+          ≤ ∑ l : Λ, |(μ₁ l - μ₂ l) * cSym l| := Finset.abs_sum_le_sum_abs _ _
+      _ = ∑ l : Λ, |μ₁ l - μ₂ l| * |cSym l| := by
+            apply Finset.sum_congr rfl; intro l _; exact abs_mul _ _
+      _ ≤ ∑ l : Λ, |μ₁ l - μ₂ l| * B :=
+            Finset.sum_le_sum fun l _ => mul_le_mul_of_nonneg_left (hc_bound l) (abs_nonneg _)
+      _ = (∑ l : Λ, |μ₁ l - μ₂ l|) * B := by rw [← Finset.sum_mul]
+  rw [hdiff]
+  unfold totalVariation
+  dsimp only [B] at hsum_le
+  linarith
+
+#print axioms matPow_offdiag_le
+#print axioms k_step_divisible_triangle_nc_bound
+#print axioms noisy_divisible_bound_optimum
+#print axioms triangle_nc_tv_bound
 
 end ThermalPenrose

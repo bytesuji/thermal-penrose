@@ -38,3 +38,7 @@ import ThermalPenrose
 #print axioms ThermalPenrose.lab_frame_purity_threshold_unsharp
 #print axioms ThermalPenrose.lab_frame_purity_threshold_sharp
 #print axioms ThermalPenrose.below_purity_threshold_no_nc_violation
+#print axioms ThermalPenrose.matPow_offdiag_le
+#print axioms ThermalPenrose.k_step_divisible_triangle_nc_bound
+#print axioms ThermalPenrose.noisy_divisible_bound_optimum
+#print axioms ThermalPenrose.triangle_nc_tv_bound
