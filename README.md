@@ -6,7 +6,7 @@ All headline theorems use **zero `sorry`** and depend strictly on standard Lean 
 
 ## Modules
 
-- `ThermalPenrose/Obstruction.lean` — $K_3$ cochains, $\operatorname{im}(d) = \ker(\oint)$, Bargmann gauge invariance, and the 2:1 quantum frustration bound ($\Phi_\Delta = 0$ vs. $\Phi_\Delta = \pi$).
+- `ThermalPenrose/Obstruction.lean` — $K_3$ cochains, $\mathrm{im}(d) = \ker(\oint)$, Bargmann gauge invariance, and the 2:1 quantum frustration bound ($\Phi_\Delta = 0$ vs. $\Phi_\Delta = \pi$).
 - `ThermalPenrose/Physics.lean` — 2D $\{|01\rangle, |10\rangle\}$ ZQC-block exchange laws, diagonal/classical no-go, $90^\circ$ `XX + YY` frame-swap null control, and $[H_0, F_z] = 0$ $B_0$-crush factorization.
 - `ThermalPenrose/RelayLedger.lean` — Generalized Clausius inequality (explicit Klein hypothesis), sequential 3-edge relay ledger, and strict Lyapunov vs. causal-loop exclusion.
 - `ThermalPenrose/MethodSpec.lean` — Pre-registered Stage 1–4 pass/falsification predicates and interval obstruction soundness theorems.
