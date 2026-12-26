@@ -2,15 +2,13 @@
   ThermalPenrose/RelayLedger.lean
 
   Generalized Clausius Inequality (with explicit Klein-inequality hypothesis — zero hidden axioms!),
-  Sequential 3-Edge Relay Bookkeeping, and Connection to `Topos.Dissipation` / `Topos.Chronology`.
+  Sequential 3-Edge Relay Bookkeeping, and Lyapunov vs. Causal-Loop Obstruction.
 
   Honesty rule:
   Mathlib does not yet include finite-dimensional quantum relative entropy / Klein's inequality.
   Rather than introducing a hidden `axiom`, we carry `h_klein : 0 ≤ D_A ∧ 0 ≤ D_B` as an
   EXPLICITLY NAMED hypothesis (citing Klein 1931; Micadei et al., Nat. Commun. 10, 2456, 2019, Eq. 1).
 -/
-import Topos.Dissipation
-import Topos.Chronology
 import Mathlib.Tactic
 
 namespace ThermalPenrose
@@ -104,15 +102,40 @@ theorem relay_total_margin_nonneg (R : RelayTrip)
   unfold RelayTrip.totalMargin
   linarith
 
-/-- **Relay Recharging vs. Strict Dissipation (`Topos.Dissipation` + `Topos.Chronology` bridge):**
+/-- A causal loop of period `n` returns a state `x` to itself after `n` iterates of `f`. -/
+def CausalLoop {X : Type*} (f : X → X) (n : ℕ) (x : X) : Prop :=
+  f^[n] x = x
+
+/-- A strict Lyapunov functional decreases strictly on every non-fixed step. -/
+def IsLyapunov {X : Type*} (f : X → X) (E : X → ℝ) : Prop :=
+  ∀ x, f x ≠ x → E (f x) < E x
+
+private theorem iterate_le_of_lyapunov {X : Type*} {f : X → X} {E : X → ℝ}
+    (hE : IsLyapunov f E) (n : ℕ) (x : X) : E (f^[n] x) ≤ E x := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Function.iterate_succ_apply']
+    have hstep : E (f (f^[n] x)) ≤ E (f^[n] x) := by
+      by_cases hx : f (f^[n] x) = f^[n] x
+      · rw [hx]
+      · exact le_of_lt (hE _ hx)
+    exact le_trans hstep ih
+
+/-- **Relay Recharging vs. Strict Dissipation:**
     If a closed-system relay dynamics `f : X → X` returns to its initial state after `n ≥ 1`
-    cycles (`Topos.CausalLoop f n x`, unitary recurrence), then NO strict Lyapunov functional
-    `E : X → ℝ` can exist (`¬ Topos.IsLyapunov f E`). Conversely, any strictly dissipative
-    system cannot close a nontrivial self-bootstrapping loop (`Topos.no_return_of_lyapunov`). -/
+    cycles (`CausalLoop f n x`, unitary recurrence), then NO strict Lyapunov functional
+    `E : X → ℝ` can exist (`¬ IsLyapunov f E`). -/
 theorem causalLoop_excludes_strict_lyapunov {X : Type*} {f : X → X} {E : X → ℝ}
-    {n : ℕ} {x : X} (hn : 0 < n) (hneq : f x ≠ x) (hloop : Topos.Chronology.CausalLoop f n x) :
-    ¬ Topos.IsLyapunov f E := by
+    {n : ℕ} {x : X} (hn : 0 < n) (hneq : f x ≠ x) (hloop : CausalLoop f n x) :
+    ¬ IsLyapunov f E := by
   intro hL
-  exact hneq (Topos.no_return_of_lyapunov hL hn hloop)
+  have hstrict : E (f x) < E x := hL x hneq
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (ne_of_gt hn)
+  have hnon : E (f^[m.succ] x) ≤ E (f x) := by
+    rw [Function.iterate_succ_apply]
+    exact iterate_le_of_lyapunov hL m (f x)
+  rw [hloop] at hnon
+  linarith
 
 end ThermalPenrose

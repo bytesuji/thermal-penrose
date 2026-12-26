@@ -5,12 +5,12 @@
   90° Frame-Swap Control (XX + YY), and Physical B0-Crush Factorization `[H₀, F_z] = 0`.
 
   Triaged cleanly to the exact 2D {|01⟩, |10⟩} block (where `XY - YX` is an exact Y-rotation
-  and `XX + YY` is an exact X-rotation) plus explicit `Topos.Commutator` verification of
+  and `XX + YY` is an exact X-rotation) plus explicit matrix commutator verification of
   isotropic strong-coupling B0-crush factorization.
 -/
-import Topos.Commutator
 import ThermalPenrose.Obstruction
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import Mathlib.Data.Matrix.Basic
 import Mathlib.Tactic
 
 namespace ThermalPenrose
@@ -228,7 +228,11 @@ theorem frame_swap_XX_never_cyclic_unequal (T : TriangleData) (Θ_AB Θ_BC Θ_CA
   · unfold triangleFlows_XX_unequal; rw [hBC]; ring
   · unfold triangleFlows_XX_unequal; rw [hCA]; ring
 
-/-! ### Method Proof: Physical `B0`-Crush Factorization (`[H₀, F_z] = 0`) via `Topos.Commutator` -/
+/-! ### Method Proof: Physical `B0`-Crush Factorization (`[H₀, F_z] = 0`) -/
+
+/-- Matrix commutator `[A, B] = A B - B A`. -/
+def commutator {n : Type*} [Fintype n] [DecidableEq n] (A B : Matrix n n ℂ) : Matrix n n ℂ :=
+  A * B - B * A
 
 /-- Exact 4×4 diagonal `F_z = I_z1 + I_z2` matrix on two spins (`diag(1, 0, 0, -1)`). -/
 def Fz2 : Matrix (Fin 4) (Fin 4) ℂ :=
@@ -244,14 +248,14 @@ def H0_isotropic2 (ω1 ω2 J : ℂ) : Matrix (Fin 4) (Fin 4) ℂ :=
 
 /-- **Physical B₀-Crush Factorization Lemma (`[H₀, F_z] = 0`):**
     Even with exact strong-coupling isotropic `J(I₁ · I₂)` (`|J₁₂| = 128.9 Hz`),
-    `H₀` commutes identically with total Zeeman `F_z` (using `Topos.commutator`).
+    `H₀` commutes identically with total Zeeman `F_z`.
     Consequently `exp(-i (H₀ + 2π Δf F_z) T) = exp(-i 2π Δf T F_z) exp(-i H₀ T)`,
     justifying exact `exp(+i H₀ T_crush)` pre-compensation across the static `B₀(r)` crush! -/
 theorem commutator_H0_Fz_eq_zero (ω1 ω2 J : ℂ) :
-    Topos.commutator (H0_isotropic2 ω1 ω2 J) Fz2 = 0 := by
+    commutator (H0_isotropic2 ω1 ω2 J) Fz2 = 0 := by
   ext i j
   fin_cases i <;> fin_cases j <;>
-    (simp [Topos.commutator, H0_isotropic2, Fz2, Matrix.diagonal_mul, Matrix.vecMul_diagonal]; try ring)
+    (simp [commutator, H0_isotropic2, Fz2, Matrix.diagonal_mul, Matrix.vecMul_diagonal]; try ring)
 
 end
 
